@@ -27,6 +27,24 @@ type Frame struct {
 	Zoom        float64 `json:"zoom"`
 	Tilt        float64 `json:"tilt"`
 	CloudScroll float64 `json:"cloudScroll"`
+	Crane       float64 `json:"crane"`
+	BgZoom      float64 `json:"bgZoom"`
+}
+
+// ค่าความลึกของชั้นฉากหลัง (ตัวละคร = 1.0) — สูตรเดียวกับ layerCam() ใน rig.js
+const (
+	kSky    = 0.30
+	kClouds = 0.60
+	pivotY  = 270.0
+)
+
+// layerScale: parallax ของการซูม × การยืดฉากหลังตอน dolly zoom
+func layerScale(fr Frame, k float64) float64 {
+	bg := fr.BgZoom
+	if bg == 0 {
+		bg = 1
+	}
+	return (1 + (fr.Zoom-1)*k) * (1 + (bg-1)*math.Min(1, (1-k)/0.4))
 }
 
 type Meta struct {
@@ -167,12 +185,14 @@ func main() {
 		ch := loadChar(filepath.Join(os.Args[4], fmt.Sprintf("%04d.png", fr.F)))
 
 		// กล้อง: ชั้นไกลขยับน้อย ชั้นเมฆขยับมากกว่า (parallax)
-		farScale := 1 + (fr.Zoom-1)*0.15
-		cloudScale := 1 + (fr.Zoom-1)*0.35
+		// กล้องเสมือนเลื่อนบนภาพนิ่งที่ใหญ่กว่าเฟรม: ชั้นไกลขยับน้อยกว่าชั้นใกล้ทุกมูฟ
+		camY := -fr.Tilt*640 + fr.Crane
+		farScale := layerScale(fr, kSky)
+		cloudScale := layerScale(fr, kClouds)
 		farCX := float64(sky.W)*0.5 + fr.T*2
-		farCY := float64(sky.H) - 380 + fr.Tilt*420
+		farCY := float64(sky.H) - 470 - camY*kSky/farScale
 		clCX := float64(clouds.W)*0.42 + fr.CloudScroll
-		clCY := float64(clouds.H) - 380 + fr.Tilt*620
+		clCY := float64(clouds.H) - 470 - camY*kClouds/cloudScale
 
 		var wg sync.WaitGroup
 		rows := (H + workers - 1) / workers
@@ -182,7 +202,7 @@ func main() {
 			go func(y0, y1 int) {
 				defer wg.Done()
 				for y := y0; y < y1; y++ {
-					dy := float64(y) - float64(H)/2
+					dy := float64(y) - pivotY
 					for x := 0; x < W; x++ {
 						dx := float64(x) - float64(W)/2
 						r, g, b, _ := sky.sample(farCX+dx/farScale, farCY+dy/farScale)

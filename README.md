@@ -9,6 +9,7 @@
 - 🧑‍🎨 Model sheet: [`docs/model_sheet.png`](docs/model_sheet.png)
 - 📐 สไตล์ไกด์ (แตกองค์ประกอบจากภาพอ้างอิง): [`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md)
 - 🗺️ แผนการผลิตและโรดแมป: [`docs/PLAN.md`](docs/PLAN.md)
+- 🎥 กล้องเทคเดียว (pull back → dolly zoom → crane up + land): `story/ep01.json` → `camera_track`
 
 ## รันอย่างไร
 

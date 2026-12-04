@@ -154,6 +154,7 @@ function face(fr, P) {
     ${nose}${wr}
     <path d="${maskD}" fill="${C.ink}" stroke="${C.jade}" stroke-width="2.2" stroke-linejoin="round"/>
     ${eye(-1)}${eye(1)}
+    ${fr.eyeFlash > 0.01 ? `<g opacity="${f2(Math.min(1, fr.eyeFlash))}" filter="url(#eyeBloom)">${eye(-1)}${eye(1)}</g>` : ''}
     ${mouth}`;
 }
 
@@ -199,17 +200,62 @@ function overlays(fr, W, H) {
       <text x="${W / 2}" y="${H / 2 + 56}" font-size="30" fill="#e9efe9" letter-spacing="2">${fr.card.sub}</text></g>`;
   }
   if (fr.subtitle && fr.subAlpha > 0.001) {
-    s += `<text x="${W / 2}" y="${H - 56}" text-anchor="middle" font-family="Loma, sans-serif" font-size="36" font-weight="700"
+    s += `<text x="${W / 2}" y="${H - SAFE.title * H - 12}" text-anchor="middle" font-family="Loma, sans-serif" font-size="36" font-weight="700"
       fill="#f4f4f0" stroke="#000" stroke-width="7" paint-order="stroke" opacity="${f2(fr.subAlpha)}">${fr.subtitle}</text>`;
   }
   return s;
 }
 
+// ───────────────────────── กล้องเสมือน + ชั้นความลึก ─────────────────────────
+// ภาพทั้งฉากไม่เปลี่ยน มีแค่กล้องที่เคลื่อน ทุกชั้นใช้สูตรเดียวกัน ต่างกันที่ค่าความลึก k
+// (k<1 = ไกลกว่าตัวละคร ขยับน้อยกว่า, k>1 = ใกล้กว่า ขยับมากกว่า) — ตรงกับ Go compositor
+const PIVOT = [640, 270];
+const SAFE = { action: 0.05, title: 0.1 };
+const DEPTH = { dustFar: 0.8, subject: 1.0, dustNear: 1.6, fg: 3.0 };
+
+function layerCam(fr, k) {
+  // ซูมแบบ parallax + dolly zoom (ชั้นหน้าหดเมื่อฉากหลังยืด) + เครน/ทิลต์แนวตั้ง
+  let scale = 1 + (fr.zoom - 1) * k;
+  const bg = fr.bgZoom ?? 1;
+  if (k > 1) scale /= 1 + (bg - 1) * 0.25 * (k - 1);
+  else if (k < 1) scale *= 1 + (bg - 1) * Math.min(1, (1 - k) / 0.4);
+  const camY = -fr.tilt * 640 + (fr.crane ?? 0);
+  return `translate(${PIVOT[0]} ${f2(PIVOT[1] + camY * k)}) scale(${f2(scale * 1000) / 1000}) translate(${-PIVOT[0]} ${-PIVOT[1]})`;
+}
+
+// ฝุ่น/ละอองลอยในอากาศ 2 ระดับความลึก (กำหนดผลได้ด้วย seed คงที่)
+const MOTES = (() => {
+  let h = 1207;
+  const rnd = () => ((h = (h * 1103515245 + 12345) >>> 0) / 4294967296);
+  return Array.from({ length: 46 }, (_, i) => ({
+    near: i % 3 === 0, x: rnd() * 1600 - 160, y: rnd() * 1000 - 140,
+    r: 1 + rnd() * 2.2, vx: 6 + rnd() * 10, vy: 3 + rnd() * 6, ph: rnd() * 6.28, a: 0.18 + rnd() * 0.3,
+  }));
+})();
+
+function motes(fr, near) {
+  const t = fr.t;
+  return MOTES.filter((m) => m.near === near).map((m) => {
+    const x = ((m.x + t * m.vx * (near ? 1.6 : 1) + 160) % 1600 + 1600) % 1600 - 160;
+    const y = ((m.y - t * m.vy + Math.sin(t * 0.8 + m.ph) * 8 + 140) % 1000 + 1000) % 1000 - 140;
+    const tw = 0.6 + 0.4 * Math.sin(t * 2.1 + m.ph); // แสงระยิบ
+    return `<circle cx="${f2(x)}" cy="${f2(y)}" r="${f2(m.r * (near ? 2.2 : 1))}" fill="#ece4ea" opacity="${f2(m.a * tw)}"/>`;
+  }).join('');
+}
+
+// ฉากหน้า: ขอบดาดฟ้าคอนกรีต สีเข้มและเบลอ (ระยะชัดตื้น) ให้กล้องเครนผ่าน
+function foreground() {
+  return `<g filter="url(#dof)">
+    <path d="M-2600,624 L520,596 L560,604 L3900,566 L3900,2400 L-2600,2400 Z" fill="${C.ink}"/>
+    <path d="M-2600,624 L520,596 L560,604 L3900,566" fill="none" stroke="${C.suitRim}" stroke-width="5" opacity=".8"/>
+    <rect x="150" y="520" width="22" height="110" fill="${C.ink}"/>
+    <rect x="96" y="520" width="130" height="10" fill="${C.ink}"/>
+    <path d="M172,520 L172,524" stroke="${C.suitRim}" stroke-width="3"/>
+  </g>`;
+}
+
 function frameSVG(fr, W, H) {
   const P = makeProj(fr.turn, fr.lookDown);
-  // กล้อง: tilt=-1 มองขึ้นฟ้า (ตัวละครหลุดลงล่างจอ), zoom ดันเข้าที่ใบหน้า
-  const pivotX = 640, pivotY = 270;
-  const ty = -fr.tilt * 640;
   const headY = 262 + fr.breath * 1.5 + fr.lookDown * 6;
   const headX = 640 + fr.turn * 6;
   const roll = fr.turn * -2;
@@ -224,14 +270,25 @@ function frameSVG(fr, W, H) {
     <filter id="glow" x="-20%" y="-50%" width="140%" height="200%">
       <feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
+    <filter id="eyeBloom" x="-100%" y="-200%" width="300%" height="500%">
+      <feMorphology operator="dilate" radius="2" in="SourceGraphic" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="7" result="b"/>
+      <feFlood flood-color="${C.jadeGlow}"/><feComposite in2="b" operator="in" result="g"/>
+      <feMerge><feMergeNode in="g"/><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="dof" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="3.5"/></filter>
+    <filter id="dofNear"><feGaussianBlur stdDeviation="1.6"/></filter>
   </defs>
-  <g transform="translate(${pivotX} ${f2(pivotY + ty)}) scale(${f2(fr.zoom * 1000) / 1000}) translate(${-pivotX} ${-pivotY})">
+  <g transform="${layerCam(fr, DEPTH.dustFar)}">${motes(fr, false)}</g>
+  <g transform="${layerCam(fr, DEPTH.subject)}">
     <g transform="translate(640 26) scale(0.84 1) translate(-640 0)">${neckAndBody(fr)}</g>
     <g transform="translate(${f2(headX)} ${f2(headY)}) rotate(${f2(roll)}) scale(1.25)">
       ${face(fr, P)}
       ${hair(fr, P)}
     </g>
   </g>
+  <g transform="${layerCam(fr, DEPTH.dustNear)}" filter="url(#dofNear)">${motes(fr, true)}</g>
+  <g transform="${layerCam(fr, DEPTH.fg)}">${foreground()}</g>
   ${overlays(fr, W, H)}
 </svg>`;
 }
@@ -265,4 +322,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { frameSVG };
+module.exports = { frameSVG, layerCam, DEPTH, SAFE };

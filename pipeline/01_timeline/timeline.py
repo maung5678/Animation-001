@@ -14,7 +14,33 @@ EASE = {
     "inOutQuad": lambda x: 2 * x * x if x < 0.5 else 1 - (-2 * x + 2) ** 2 / 2,
     "inOutCubic": lambda x: 4 * x ** 3 if x < 0.5 else 1 - (-2 * x + 2) ** 3 / 2,
     "outCubic": lambda x: 1 - (1 - x) ** 3,
+    "inOutSine": lambda x: 0.5 - 0.5 * math.cos(math.pi * x),
+    # ยกกล้อง: เร่งช่วงสั้น แล้วชะลอยาวจนจอดนิ่ง (อนุพันธ์เป็นศูนย์ทั้งสองปลาย)
+    "craneLand": lambda x: EASE["inOutCubic"](x ** 0.8),
 }
+
+CAM_KEYS = ("zoom", "tilt", "crane", "bgZoom")
+
+
+def camera_at(track, t):
+    """กล้องเทคเดียว: เดินมูฟทีละอัน ระหว่างมูฟค้างค่าไว้ (hold)
+    คืน (ค่ากล้อง, ชื่อมูฟที่กำลังเคลื่อน หรือ 'hold')"""
+    cam = dict(track["start"])
+    label = "hold"
+    for mv in track["moves"]:
+        if t <= mv["t0"]:
+            break
+        u = min(1.0, (t - mv["t0"]) / (mv["t1"] - mv["t0"]))
+        e = EASE[mv.get("ease", "inOutCubic")](u)
+        for k, v in mv["to"].items():
+            cam[k] = lerp(cam[k], v, e)
+        if u < 1.0:
+            label = mv["move"]
+    return cam, label
+
+
+def key_moments(track):
+    return [(mv["t1"], mv["key_moment"]) for mv in track["moves"] if "key_moment" in mv]
 
 # สีหน้าตั้งต้น: squint = เปลือกตาหน้ากากลดลง, brow = มุมคิ้วโกรธ, smile = มุมปาก
 EXPR = {
@@ -87,6 +113,9 @@ def main(story_path, out_path):
         p["lookDown"] = s["pose"]["lookDown"]
         return p
 
+    track = story.get("camera_track")
+    moments = key_moments(track) if track else []
+
     BLEND = 0.45  # วินาทีที่ใช้เปลี่ยนท่าระหว่างช็อต
     out = open(out_path, "w", encoding="utf-8")
     for f in range(n_frames):
@@ -96,10 +125,25 @@ def main(story_path, out_path):
         local = t - s["t0"]
         u = min(1.0, local / s["duration"])
 
-        cam = s["camera"]
-        e = EASE[cam.get("ease", "linear")](u)
-        zoom = lerp(cam["from"]["zoom"], cam["to"]["zoom"], e)
-        tilt = lerp(cam["from"]["tilt"], cam["to"]["tilt"], e)
+        if track:
+            cam, move = camera_at(track, t)
+        else:  # รูปแบบเดิม: กล้องรายช็อต
+            c = s["camera"]
+            e = EASE[c.get("ease", "linear")](u)
+            cam = {"zoom": lerp(c["from"]["zoom"], c["to"]["zoom"], e),
+                   "tilt": lerp(c["from"]["tilt"], c["to"]["tilt"], e), "crane": 0.0, "bgZoom": 1.0}
+            move = s["id"]
+
+        # จังหวะสำคัญตรงเฟรมที่กล้องจอด: ตาเรืองแสงวาบ + ลมกระโชก
+        flash, gust = 0.0, 0.0
+        for tk, kind in moments:
+            d = t - tk
+            if kind == "eye_flash":
+                if -0.12 <= d < 0:
+                    flash = max(flash, smoothstep(-0.12, 0.0, d))
+                elif d >= 0:
+                    flash = max(flash, math.exp(-d / 0.45))
+                gust = max(gust, math.exp(-((d + 0.1) / 0.5) ** 2))
 
         # ท่าทาง: ผสมกับช็อตก่อนหน้าช่วงต้นช็อต
         pose = pose_of(s)
@@ -144,11 +188,12 @@ def main(story_path, out_path):
 
         frame = {
             "f": f, "t": round(t, 4), "shot": s["id"],
-            "zoom": zoom, "tilt": tilt,
+            "zoom": cam["zoom"], "tilt": cam["tilt"], "crane": cam["crane"], "bgZoom": cam["bgZoom"],
+            "move": move, "eyeFlash": flash,
             "turn": pose["turn"], "lookDown": pose["lookDown"],
             "squint": pose["squint"], "brow": pose["brow"], "smile": pose["smile"],
             "mouth": mouth, "blink": blink,
-            "wind": 0.6 + 0.4 * math.sin(t * 0.9) * math.sin(t * 2.3 + 1.0),
+            "wind": 0.6 + 0.4 * math.sin(t * 0.9) * math.sin(t * 2.3 + 1.0) + 0.9 * gust,
             "windPhase": t * 2 * math.pi * 0.55,
             "breath": math.sin(t * 2 * math.pi / 3.6),
             "cloudScroll": t * 14.0,          # พิกเซลต่อวินาที (ชั้นเมฆหลัก)
@@ -161,7 +206,8 @@ def main(story_path, out_path):
 
     meta = {"fps": fps, "frames": n_frames, "width": story["width"],
             "height": story["height"], "seed": story.get("seed", 0),
-            "duration": total, "title": story["title"]}
+            "duration": total, "title": story["title"],
+            "camera_moves": [{k: mv[k] for k in ("move", "t0", "t1")} for mv in (track or {}).get("moves", [])]}
     json.dump(meta, open(out_path.replace(".jsonl", ".meta.json"), "w"), ensure_ascii=False)
     print(f"[timeline] {n_frames} frames, {total:.2f}s @ {fps}fps -> {out_path}")
 

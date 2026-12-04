@@ -78,6 +78,11 @@ def main(story_path, out_path):
     wnoise /= np.max(np.abs(wnoise)) + 1e-9
     tt = np.arange(n) / SR
     wind_env = 0.5 + 0.5 * np.sin(tt * 0.9) * np.sin(tt * 2.3 + 1.0)
+    # ลมดังขึ้นตามความเร็วกล้อง (ทุกมูฟ ease in/out เสียงจึงค่อยๆ พองแล้วยุบ)
+    track = story.get("camera_track", {"moves": []})
+    for mv in track["moves"]:
+        u = np.clip((tt - mv["t0"]) / (mv["t1"] - mv["t0"]), 0, 1)
+        wind_env += 0.9 * np.sin(np.pi * u) ** 2
     L += wnoise * 0.10 * (0.4 + 0.6 * wind_env)
     R += np.roll(wnoise, 900) * 0.10 * (0.4 + 0.6 * wind_env)
 
@@ -101,10 +106,12 @@ def main(story_path, out_path):
         place(ks_pluck(cents(G4, 60), 2.2, rng, 0.8), s3 + dt, 0.30, 0.4)
     place(ks_pluck(cents(D4, -45), 2.5, rng, 0.6), s3 + 2.0, 0.22, -0.3)
 
-    # S04: ตั้งสายใหม่ = ไถลจากเพี้ยนเข้า G4 แล้วตามด้วยวลีที่สดใส
-    place(ks_pluck(cents(G4, 60), 2.0, rng, 0.7, glide_to=G4), s4 + 0.2, 0.32, 0.0)
-    for dt, f in [(1.0, A4), (1.35, C5), (1.7, A4), (2.2, E4)]:
-        place(ks_pluck(f, 2.4, rng, 0.6), s4 + dt, 0.26, 0.1)
+    # S04: ตั้งสายใหม่ = ไถลจากเพี้ยนเข้า G4 ให้เข้าคีย์ "ตรงเฟรมที่กล้องเครนจอด"
+    land = next((mv["t1"] for mv in track["moves"] if mv.get("key_moment")), s4 + 0.8)
+    place(ks_pluck(cents(G4, 60), 2.0, rng, 0.7, glide_to=G4), land - 0.6, 0.32, 0.0)
+    place(ks_pluck(G4 / 2, 3.0, rng, 0.9), land, 0.30, -0.1)  # เน้นจังหวะจอด
+    for dt, f in [(0.2, A4), (0.55, C5), (0.9, A4), (1.4, E4)]:
+        place(ks_pluck(f, 2.4, rng, 0.6), land + dt, 0.26, 0.1)
 
     # S05: ปิดด้วยคอร์ดเปิด
     for k, f in enumerate((A3, E4, A4)):

@@ -5,22 +5,63 @@
   "width": 1280,
   "height": 720,
   "seed": 1207,
+  "camera_track": {
+    "note": "เทคเดียวต่อเนื่อง ไม่มีคัต — กล้องเสมือนเคลื่อนบนภาพที่ใหญ่กว่าเฟรม ทีละมูฟ ทุกมูฟ ease in/out แล้วค้างนิ่ง",
+    "start": {
+      "zoom": 2.0,
+      "tilt": -1.3,
+      "crane": 0.0,
+      "bgZoom": 1.0
+    },
+    "moves": [
+      {
+        "move": "crane_down_open",
+        "t0": 1.7,
+        "t1": 3.6,
+        "ease": "inOutCubic",
+        "to": {
+          "tilt": 0.0
+        },
+        "note": "เปิดเรื่อง (ของเดิม): ค้างที่ท้องฟ้าระหว่างขึ้นชื่อเรื่อง แล้วลงมาที่ใบหน้าในระยะ 2x"
+      },
+      {
+        "move": "pull_back",
+        "t0": 3.9,
+        "t1": 6.5,
+        "ease": "inOutCubic",
+        "to": {
+          "zoom": 1.0
+        },
+        "note": "1. ถอยกล้องจาก 2x จนเห็นฉากทั้งหมด รวมขอบดาดฟ้าฉากหน้า"
+      },
+      {
+        "move": "dolly_zoom",
+        "t0": 7.4,
+        "t1": 9.2,
+        "ease": "inOutSine",
+        "to": {
+          "bgZoom": 1.3
+        },
+        "note": "2. ตัวละครขนาด/ตำแหน่งเท่าเดิม ฉากหลังยืดออก 1.0→1.3 (ตรงกับ 'เล่นผิดคีย์')"
+      },
+      {
+        "move": "crane_up_land",
+        "t0": 9.7,
+        "t1": 12.2,
+        "ease": "craneLand",
+        "to": {
+          "crane": 100.0
+        },
+        "key_moment": "eye_flash",
+        "note": "3. ยกกล้องตรงขึ้นผ่านขอบดาดฟ้า แล้วลงจอดนุ่มๆ ตาเรืองแสง+โน้ตเข้าคีย์ตรงเฟรมที่จอด แล้วค้าง"
+      }
+    ]
+  },
   "shots": [
     {
       "id": "S01_sky",
       "note": "เปิดด้วยท้องฟ้ายามโพล้เพล้ กล้องค่อยๆ ก้มลงเผยตัวละคร",
       "duration": 3.5,
-      "camera": {
-        "from": {
-          "zoom": 1.0,
-          "tilt": -1.0
-        },
-        "to": {
-          "zoom": 1.0,
-          "tilt": 0.0
-        },
-        "ease": "inOutCubic"
-      },
       "pose": {
         "turn": -0.15,
         "expr": "calm",
@@ -37,17 +78,6 @@
       "id": "S02_quiet",
       "note": "ยืนนิ่ง ลมพัดผม กะพริบตา",
       "duration": 3.5,
-      "camera": {
-        "from": {
-          "zoom": 1.0,
-          "tilt": 0.0
-        },
-        "to": {
-          "zoom": 1.06,
-          "tilt": 0.0
-        },
-        "ease": "linear"
-      },
       "pose": {
         "turn": -0.15,
         "expr": "calm",
@@ -66,17 +96,6 @@
       "id": "S03_offkey",
       "note": "ได้ยินเสียงผิดคีย์ ตาหรี่ หันหน้าเข้าหากล้อง",
       "duration": 3.5,
-      "camera": {
-        "from": {
-          "zoom": 1.06,
-          "tilt": 0.0
-        },
-        "to": {
-          "zoom": 1.12,
-          "tilt": 0.017
-        },
-        "ease": "inOutQuad"
-      },
       "pose": {
         "turn": 0.25,
         "expr": "glare",
@@ -94,17 +113,6 @@
       "id": "S04_retune",
       "note": "ดันกล้องเข้า ยิ้มมุมปาก",
       "duration": 3.0,
-      "camera": {
-        "from": {
-          "zoom": 1.12,
-          "tilt": 0.017
-        },
-        "to": {
-          "zoom": 1.35,
-          "tilt": 0.04
-        },
-        "ease": "outCubic"
-      },
       "pose": {
         "turn": 0.05,
         "expr": "smirk",
@@ -119,17 +127,6 @@
       "id": "S05_end",
       "note": "เฟดดำ ขึ้นชื่อเรื่อง",
       "duration": 2.5,
-      "camera": {
-        "from": {
-          "zoom": 1.35,
-          "tilt": 0.04
-        },
-        "to": {
-          "zoom": 1.4,
-          "tilt": 0.04
-        },
-        "ease": "linear"
-      },
       "pose": {
         "turn": 0.05,
         "expr": "smirk",
