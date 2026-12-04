@@ -1,0 +1,149 @@
+{
+  "title": "พิณเขียว",
+  "episode": "EP01 — เพลงก่อนค่ำ",
+  "fps": 24,
+  "width": 1280,
+  "height": 720,
+  "seed": 1207,
+  "shots": [
+    {
+      "id": "S01_sky",
+      "note": "เปิดด้วยท้องฟ้ายามโพล้เพล้ กล้องค่อยๆ ก้มลงเผยตัวละคร",
+      "duration": 3.5,
+      "camera": {
+        "from": {
+          "zoom": 1.0,
+          "tilt": -1.0
+        },
+        "to": {
+          "zoom": 1.0,
+          "tilt": 0.0
+        },
+        "ease": "inOutCubic"
+      },
+      "pose": {
+        "turn": -0.15,
+        "expr": "calm",
+        "lookDown": 0.2
+      },
+      "title_card": {
+        "text": "พิณเขียว",
+        "sub": "EP01 — เพลงก่อนค่ำ",
+        "in": 0.4,
+        "out": 1.5
+      }
+    },
+    {
+      "id": "S02_quiet",
+      "note": "ยืนนิ่ง ลมพัดผม กะพริบตา",
+      "duration": 3.5,
+      "camera": {
+        "from": {
+          "zoom": 1.0,
+          "tilt": 0.0
+        },
+        "to": {
+          "zoom": 1.06,
+          "tilt": 0.0
+        },
+        "ease": "linear"
+      },
+      "pose": {
+        "turn": -0.15,
+        "expr": "calm",
+        "lookDown": 0.15
+      },
+      "blinks": [
+        0.6,
+        2.6
+      ],
+      "line": {
+        "text": "เมืองนี้... เงียบเกินไป",
+        "at": 0.5
+      }
+    },
+    {
+      "id": "S03_offkey",
+      "note": "ได้ยินเสียงผิดคีย์ ตาหรี่ หันหน้าเข้าหากล้อง",
+      "duration": 3.5,
+      "camera": {
+        "from": {
+          "zoom": 1.06,
+          "tilt": 0.0
+        },
+        "to": {
+          "zoom": 1.12,
+          "tilt": 0.017
+        },
+        "ease": "inOutQuad"
+      },
+      "pose": {
+        "turn": 0.25,
+        "expr": "glare",
+        "lookDown": 0.0
+      },
+      "blinks": [
+        0.3
+      ],
+      "line": {
+        "text": "มีใครบางคน... เล่นผิดคีย์",
+        "at": 0.6
+      }
+    },
+    {
+      "id": "S04_retune",
+      "note": "ดันกล้องเข้า ยิ้มมุมปาก",
+      "duration": 3.0,
+      "camera": {
+        "from": {
+          "zoom": 1.12,
+          "tilt": 0.017
+        },
+        "to": {
+          "zoom": 1.35,
+          "tilt": 0.04
+        },
+        "ease": "outCubic"
+      },
+      "pose": {
+        "turn": 0.05,
+        "expr": "smirk",
+        "lookDown": -0.05
+      },
+      "line": {
+        "text": "ถึงเวลาตั้งสายใหม่แล้ว",
+        "at": 0.3
+      }
+    },
+    {
+      "id": "S05_end",
+      "note": "เฟดดำ ขึ้นชื่อเรื่อง",
+      "duration": 2.5,
+      "camera": {
+        "from": {
+          "zoom": 1.35,
+          "tilt": 0.04
+        },
+        "to": {
+          "zoom": 1.4,
+          "tilt": 0.04
+        },
+        "ease": "linear"
+      },
+      "pose": {
+        "turn": 0.05,
+        "expr": "smirk",
+        "lookDown": -0.05
+      },
+      "fade_out": {
+        "start": 0.2,
+        "end": 1.2
+      },
+      "end_card": {
+        "text": "พิณเขียว",
+        "sub": "ติดตามตอนต่อไป",
+        "in": 1.2
+      }
+    }
+  ]
+}
