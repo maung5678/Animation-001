@@ -193,6 +193,8 @@ function face(fr, P) {
     <g clip-path="url(#faceClip)">
       <polygon points="${sh}" fill="${C.skinShade}"/>
       <polygon points="${fringe}" fill="${C.skinDeep}" opacity=".85"/>
+      ${FEAT.bounce ? `<ellipse cx="${P(0, 104)[0]}" cy="${P(0, 104)[1]}" rx="60" ry="22" fill="${C.skinDeep}" opacity=".35" filter="url(#softAO)"/>` : ''}
+      ${FEAT.livelight && (fr.eyeFlash ?? 0) > 0.01 ? `<ellipse cx="${P(0, -4)[0]}" cy="${P(0, -4)[1]}" rx="82" ry="44" fill="${C.jadeGlow}" opacity="${f2(Math.min(1, fr.eyeFlash) * 0.2)}" filter="url(#softAO)" style="mix-blend-mode:screen"/>` : ''}
     </g>
     <path d="${faceD}" fill="none" stroke="${C.ink}" stroke-width="2.2"/>
     ${nose}${wr}
@@ -300,6 +302,67 @@ function foreground() {
   </g>`;
 }
 
+// ───────────────────────── เส้นและแสง (inklight + ส่วนต่อยอด) ─────────────────────────
+const hex2rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const mixHex = (a, b, t) => '#' + hex2rgb(a).map((v, i) => Math.round(lerp(v, hex2rgb(b)[i], t)).toString(16).padStart(2, '0')).join('');
+
+// ทิศและสีของแสงขอบ ณ เฟรมนี้
+//   ปกติ: แสงสีพีชจากขอบฟ้าด้านขวาบน
+//   livelight: ดวงอาทิตย์ลดต่ำลงตามเวลา (มุมต่ำลง สีเข้มเป็นชมพูหม่น แสงจางลง)
+//              และตอนตาเรืองแสง แสงขอบกลายเป็นสีหยก
+function lightAt(fr) {
+  let ang = 0.2, col = '#f4c8b6', a = 0.42;
+  if (FEAT.livelight) {
+    const d = fr.dusk ?? 0;
+    ang = lerp(0.45, -0.05, d);
+    col = mixHex('#f6d0b8', '#c98a9a', d);
+    a = lerp(0.55, 0.3, d);
+    const fl = Math.min(1, fr.eyeFlash ?? 0);
+    col = mixHex(col, C.jadeGlow, fl * 0.85);
+    a += fl * 0.35;
+  }
+  return { ang, col, a, dx: -Math.cos(ang), dy: Math.sin(ang) };
+}
+
+function inkFilter(fr) {
+  const L = lightAt(fr);
+  // เส้นขอบนอก: inkdir = บางด้านแสง หนาด้านเงา (เหมือนลงหมึกด้วยพู่กันจริง)
+  let outline = FEAT.inkdir
+    ? `<feMorphology in="SourceAlpha" operator="dilate" radius="1.3" result="d0"/>
+       <feOffset in="d0" dx="${f2(L.dx * 2.6)}" dy="${f2(L.dy * 2.6)}" result="d1"/>
+       <feMerge result="dil"><feMergeNode in="d0"/><feMergeNode in="d1"/></feMerge>`
+    : `<feMorphology in="SourceAlpha" operator="dilate" radius="2.4" result="dil"/>`;
+  // boil: เส้นสั่นแบบวาดมือ เปลี่ยนลายทุก 2 เฟรม (on twos)
+  if (FEAT.boil) {
+    outline += `<feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="1" seed="${Math.floor((fr.f ?? 0) / 2) % 97}" result="tb"/>
+       <feDisplacementMap in="dil" in2="tb" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="dilB"/>
+       <feMorphology in="SourceAlpha" operator="dilate" radius="1" result="dilMin"/>
+       <feMerge result="dil2"><feMergeNode in="dilMin"/><feMergeNode in="dilB"/></feMerge>`;
+  }
+  const dilOut = FEAT.boil ? 'dil2' : 'dil';
+  // bounce: แสงสะท้อนสีฟ้าเย็นจากท้องฟ้าที่ขอบด้านเงา
+  const bounce = FEAT.bounce
+    ? `<feOffset in="SourceAlpha" dx="${f2(-L.dx * 7)}" dy="${f2(-L.dy * 3)}" result="bs"/>
+       <feComposite in="SourceAlpha" in2="bs" operator="out" result="be"/>
+       <feGaussianBlur in="be" stdDeviation="2.2" result="beB"/>
+       <feFlood flood-color="#8e96c8"/><feComposite in2="beB" operator="in" result="bc"/>
+       <feComposite in="bc" in2="SourceAlpha" operator="in" result="bc2"/>
+       <feComponentTransfer in="bc2" result="bounceA"><feFuncA type="linear" slope="0.38"/></feComponentTransfer>`
+    : '';
+  return `<filter id="inkLight" x="-15%" y="-15%" width="130%" height="130%">
+      ${outline}
+      <feFlood flood-color="${C.ink}"/><feComposite in2="${dilOut}" operator="in" result="outline"/>
+      <feOffset in="SourceAlpha" dx="${f2(L.dx * 5)}" dy="${f2(L.dy * 5)}" result="shift"/>
+      <feComposite in="SourceAlpha" in2="shift" operator="out" result="edge"/>
+      <feGaussianBlur in="edge" stdDeviation="1.4" result="edgeB"/>
+      <feFlood flood-color="${L.col}"/><feComposite in2="edgeB" operator="in" result="rimC"/>
+      <feComposite in="rimC" in2="SourceAlpha" operator="in" result="rim"/>
+      <feComponentTransfer in="rim" result="rimA"><feFuncA type="linear" slope="${f2(L.a)}"/></feComponentTransfer>
+      ${bounce}
+      <feMerge><feMergeNode in="outline"/><feMergeNode in="SourceGraphic"/>${FEAT.bounce ? '<feMergeNode in="bounceA"/>' : ''}<feMergeNode in="rimA"/></feMerge>
+    </filter>`;
+}
+
 function frameSVG(fr, W, H) {
   const P = makeProj(fr.turn, fr.lookDown);
   const headY = 262 + fr.breath * 1.5 + fr.lookDown * 6;
@@ -323,17 +386,8 @@ function frameSVG(fr, W, H) {
       <feMerge><feMergeNode in="g"/><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
     <filter id="dof" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="3.5"/></filter>
-    <filter id="inkLight" x="-15%" y="-15%" width="130%" height="130%">
-      <feMorphology in="SourceAlpha" operator="dilate" radius="2.4" result="dil"/>
-      <feFlood flood-color="${C.ink}"/><feComposite in2="dil" operator="in" result="outline"/>
-      <feOffset in="SourceAlpha" dx="-5" dy="1" result="shift"/>
-      <feComposite in="SourceAlpha" in2="shift" operator="out" result="edge"/>
-      <feGaussianBlur in="edge" stdDeviation="1.4" result="edgeB"/>
-      <feFlood flood-color="#f4c8b6"/><feComposite in2="edgeB" operator="in" result="rimC"/>
-      <feComposite in="rimC" in2="SourceAlpha" operator="in" result="rim"/>
-      <feComponentTransfer in="rim" result="rimA"><feFuncA type="linear" slope="0.42"/></feComponentTransfer>
-      <feMerge><feMergeNode in="outline"/><feMergeNode in="SourceGraphic"/><feMergeNode in="rimA"/></feMerge>
-    </filter>
+    ${inkFilter(fr)}
+    <filter id="softAO" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
     <filter id="dofNear"><feGaussianBlur stdDeviation="1.6"/></filter>
   </defs>
   <g transform="${layerCam(fr, DEPTH.dustFar)}">${motes(fr, false)}</g>

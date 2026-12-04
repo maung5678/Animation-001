@@ -57,7 +57,12 @@ THAI_SKIP = set("่้๊๋์ัิีึืุู็ํ")  # วรรณย
 #   acting   – หลักอนิเมชั่น: ท่าเตรียม (anticipation) + เลยเป้า (overshoot) + กะพริบตาตอนหันหัว + moving hold
 #   visemes  – ลิปซิงก์ตามเสียงสระ/พยัญชนะไทย (ปิดปาก ม บ ป, อ้า อา, ยิ้มกว้าง อี เอ, ห่อปาก อู โอ)
 #   inklight – เส้นขอบนอกหนาขึ้น + rim light จากขอบฟ้า + เงาวาวบนหน้ากากและผม (ทำใน rig.js)
-FEATURE_NAMES = ("spring", "acting", "visemes", "inklight")
+#   ต่อยอด inklight:
+#   inkdir   – น้ำหนักเส้นตามทิศแสง (บางด้านสว่าง หนาด้านเงา)
+#   boil     – เส้นสั่นแบบวาดมือ (line boil) เปลี่ยนทุก 2 เฟรม
+#   bounce   – แสงสะท้อนฟ้าเย็นที่ขอบด้านเงา + เงาบดบัง (AO) ใต้คาง
+#   livelight – แสงมีชีวิต: ดวงอาทิตย์ลดต่ำตามเวลา + แสงหยกจากตาสาดบนใบหน้าตอนจังหวะสำคัญ
+FEATURE_NAMES = ("spring", "acting", "visemes", "inklight", "inkdir", "boil", "bounce", "livelight")
 
 
 def resolve_features(story):
@@ -316,6 +321,7 @@ def main(story_path, out_path):
             "wind": 0.6 + 0.4 * math.sin(t * 0.9) * math.sin(t * 2.3 + 1.0) + 0.9 * gust,
             "windPhase": t * 2 * math.pi * 0.55,
             "breath": math.sin(t * 2 * math.pi / 3.6),
+            "dusk": t / total,
             "cloudScroll": t * 14.0,          # พิกเซลต่อวินาที (ชั้นเมฆหลัก)
             "subtitle": subtitle, "subAlpha": sub_alpha, **extra,
             "card": card, "cardAlpha": card_alpha,
