@@ -1,0 +1,9 @@
+{
+  "title": "พิณเขียว", "episode": "DEMO — motion", "fps": 24, "width": 1280, "height": 720, "seed": 1207,
+  "shots": [
+    {"id": "D1", "duration": 1.3, "camera": {"from": {"zoom": 1.3, "tilt": 0}, "to": {"zoom": 1.3, "tilt": 0}}, "pose": {"turn": -0.45, "expr": "calm", "lookDown": 0.1}},
+    {"id": "D2", "duration": 1.3, "camera": {"from": {"zoom": 1.3, "tilt": 0}, "to": {"zoom": 1.3, "tilt": 0}}, "pose": {"turn": 0.45, "expr": "glare", "lookDown": -0.05}},
+    {"id": "D3", "duration": 1.3, "camera": {"from": {"zoom": 1.3, "tilt": 0}, "to": {"zoom": 1.3, "tilt": 0}}, "pose": {"turn": -0.2, "expr": "smirk", "lookDown": 0.2}},
+    {"id": "D4", "duration": 1.6, "camera": {"from": {"zoom": 1.3, "tilt": 0}, "to": {"zoom": 1.3, "tilt": 0}}, "pose": {"turn": 0.3, "expr": "calm", "lookDown": 0.0}, "blinks": [1.0]}
+  ]
+}

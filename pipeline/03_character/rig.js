@@ -20,6 +20,9 @@ const C = {
 };
 
 const f2 = (n) => Math.round(n * 100) / 100;
+// ฟีเจอร์ที่เปิดอยู่ (มาจาก meta.features ที่ timeline.py เขียนไว้) — ดู docs/IMPROVEMENTS.md
+let FEAT = {};
+const setFeatures = (f) => { FEAT = f || {}; };
 const lerp = (a, b, t) => a + (b - a) * t;
 
 // การหันหน้าแบบ 2.5 มิติ: ฟีเจอร์เลื่อนตาม turn และด้านที่หันออกจะถูกบีบ
@@ -66,6 +69,9 @@ function hair(fr, P) {
       const lift = Math.max(0, -y) / 200; // ปลายที่สูงกว่าแกว่งมากกว่า
       wx = fr.wind * (6 + 10 * lift) * Math.sin(fr.windPhase + tipIdx * 0.9);
       wy = fr.wind * 3 * Math.cos(fr.windPhase * 1.3 + tipIdx);
+      // secondary motion: โคนผมตามหลังหัวนิดเดียว ปลายผมสูงๆ ตามหลังมากและแกว่งนานกว่า
+      wx += (fr.hairLagRoot ?? 0) * 0.35 * (1 - lift) + (fr.hairLagTip ?? 0) * (0.25 + 0.75 * lift);
+      wy += (fr.hairLagY ?? 0) * (0.3 + lift);
       tipIdx++;
     }
     const [px, py] = P(x * 0.92 + wx, (y < -40 ? -40 + (y + 40) * 0.82 : y) + wy);
@@ -73,14 +79,50 @@ function hair(fr, P) {
   });
   const body = spikyPath(pts, 6);
   // ไฮไลต์ขอบขวา (rim light) + ปอยผมสีหยก (อยู่ในก้อนผม)
-  const sw = fr.wind * 4 * Math.sin(fr.windPhase + 4);
+  const sw = fr.wind * 4 * Math.sin(fr.windPhase + 4) + (fr.hairLagTip ?? 0) * 0.8;
   const q = (x, y) => P(x * 0.92, -40 + (y + 40) * 0.82).join(',');
   const streak = `M${q(30, -140)} Q${q(70, -168)} ${q(108 + sw, -178)} Q${q(76, -150)} ${q(52, -132)} Z`;
   const rim = `M${q(96, -50)} Q${q(130, -60)} ${q(146, -44)} M${q(100, -92)} Q${q(140, -104)} ${q(162, -112)}`;
   return `
     <path d="${body}" fill="${C.hair}" stroke="${C.ink}" stroke-width="2" stroke-linejoin="round"/>
     <path d="${rim}" fill="none" stroke="${C.hairRim}" stroke-width="3" stroke-linecap="round" opacity=".8"/>
-    <path d="${streak}" fill="url(#jadeHair)"/>`;
+    <path d="${streak}" fill="url(#jadeHair)"/>
+    ${FEAT.inklight ? hairShine(q) : ''}`;
+}
+
+// แถบเงาวาวบนผมแบบการ์ตูน (inklight)
+function hairShine(q) {
+  const pts = [[-46, -118], [-30, -128], [-14, -116], [4, -130], [22, -117], [44, -132], [70, -122],
+    [64, -114], [42, -122], [24, -108], [6, -120], [-12, -106], [-30, -118], [-44, -110]];
+  return `<path d="M${pts.map(([x, y]) => q(x, y)).join(' L')} Z" fill="${C.hairRim}" opacity=".38"/>`;
+}
+
+// ปากแบบวิซีม: กว้าง/แคบ + ห่อปาก + ฟันบน + ริมฝีปากล่าง (visemes)
+function visemeMouth(fr, P) {
+  const sm = fr.smile, op = Math.max(0, fr.mouth), w = fr.mouthW, rd = fr.mouthRound;
+  const half = 15 * w * (1 - 0.35 * rd);
+  const cy = 66 - sm * 2;
+  const [lx, ly] = P(2 - half, cy + Math.max(0, -sm) * 4 - Math.max(0, sm) * 1);
+  const [rx, ry] = P(2 + half + 1, cy + Math.max(0, -sm) * 3 - Math.max(0, sm) * 7);
+  if (op < 0.06) {
+    const press = w < 0.95 ? 3.4 : 2.6; // ม บ ป: ริมฝีปากกดเข้าหากัน เส้นหนาขึ้น
+    const [mx, my] = P(2, cy + 3);
+    return `<path d="M${lx},${ly} Q${mx},${my} ${rx},${ry}" fill="none" stroke="${C.ink}" stroke-width="${press}" stroke-linecap="round"/>`;
+  }
+  const h = op * 22;
+  const [tx, ty] = P(2, cy - 2 - rd * h * 0.45);
+  const [bx, by] = P(2, cy + h * (1 + rd * 0.25));
+  const inner = `M${lx},${ly} Q${tx},${ty} ${rx},${ry} Q${bx},${by} ${lx},${ly} Z`;
+  let teeth = '';
+  if (op > 0.28 && rd < 0.5) {
+    const [t1x, t1y] = P(2, cy + 2 + h * 0.25);
+    teeth = `<clipPath id="mClip${fr.f ?? 0}"><path d="${inner}"/></clipPath>
+      <path d="M${lx},${ly - 2} Q${tx},${ty - 2} ${rx},${ry - 2} L${rx},${ry + 1} Q${t1x},${t1y} ${lx},${ly + 1} Z" fill="#ecebef" clip-path="url(#mClip${fr.f ?? 0})"/>`;
+  }
+  const [lpx, lpy] = P(2, cy + h * (1 + rd * 0.25) + 5);
+  return `<path d="${inner}" fill="#2a1418"/>${teeth}
+    <path d="${inner}" fill="none" stroke="${C.ink}" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M${f2((lx + bx) / 2)},${f2(lpy - 1)} Q${lpx},${lpy + 2} ${f2((rx + bx) / 2)},${f2(lpy - 1)}" fill="none" stroke="${C.ink}" stroke-width="1.4" opacity=".45" stroke-linecap="round"/>`;
 }
 
 function face(fr, P) {
@@ -126,7 +168,9 @@ function face(fr, P) {
   const [mrx, mry] = P(14, 66 + Math.max(0, -sm) * 3 - Math.max(0, sm) * 7);
   const [mcx, mcy] = P(2, 66 - sm * 3);
   let mouth;
-  if (op > 0.06) {
+  if (fr.mouthW !== undefined) {
+    mouth = visemeMouth(fr, P);
+  } else if (op > 0.06) {
     const [bcx, bcy] = P(2, 66 + op * 14);
     mouth = `<path d="M${mlx},${mly} Q${mcx},${mcy - 2} ${mrx},${mry} Q${bcx},${bcy} ${mlx},${mly} Z" fill="#2a1418" stroke="${C.ink}" stroke-width="2" stroke-linejoin="round"/>`;
   } else {
@@ -153,6 +197,8 @@ function face(fr, P) {
     <path d="${faceD}" fill="none" stroke="${C.ink}" stroke-width="2.2"/>
     ${nose}${wr}
     <path d="${maskD}" fill="${C.ink}" stroke="${C.jade}" stroke-width="2.2" stroke-linejoin="round"/>
+    ${FEAT.inklight ? `<path d="M${m(34, -31)} Q${m(58, -40)} ${m(80, -30)}" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity=".45"/>
+      <path d="M${m(-70, -16)} Q${m(-76, -2)} ${m(-66, 10)}" fill="none" stroke="${C.hairRim}" stroke-width="2" stroke-linecap="round" opacity=".6"/>` : ''}
     ${eye(-1)}${eye(1)}
     ${fr.eyeFlash > 0.01 ? `<g opacity="${f2(Math.min(1, fr.eyeFlash))}" filter="url(#eyeBloom)">${eye(-1)}${eye(1)}</g>` : ''}
     ${mouth}`;
@@ -177,7 +223,7 @@ function neckAndBody(fr) {
     <path d="M600,412 L586,560 L640,672 L614,560 Z" fill="${C.lapel}" stroke="${C.ink}" stroke-width="1.5"/>
     <path d="M680,412 L694,560 L640,672 L666,560 Z" fill="${C.lapel}" stroke="${C.ink}" stroke-width="1.5"/>
     <!-- โบว์ไทสีหยก -->
-    <g transform="translate(640 428)">
+    <g transform="translate(640 428) rotate(${f2(fr.bowRot ?? 0)})">
       <path d="M-6,-6 L-46,-22 Q-52,0 -46,22 L-6,6 Z" fill="${C.jadeDeep}" stroke="${C.ink}" stroke-width="2"/>
       <path d="M6,-6 L46,-22 Q52,0 46,22 L6,6 Z" fill="${C.jade}" stroke="${C.ink}" stroke-width="2"/>
       <rect x="-9" y="-9" width="18" height="18" rx="4" fill="${C.jade}" stroke="${C.ink}" stroke-width="2"/>
@@ -277,10 +323,21 @@ function frameSVG(fr, W, H) {
       <feMerge><feMergeNode in="g"/><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
     <filter id="dof" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="3.5"/></filter>
+    <filter id="inkLight" x="-15%" y="-15%" width="130%" height="130%">
+      <feMorphology in="SourceAlpha" operator="dilate" radius="2.4" result="dil"/>
+      <feFlood flood-color="${C.ink}"/><feComposite in2="dil" operator="in" result="outline"/>
+      <feOffset in="SourceAlpha" dx="-5" dy="1" result="shift"/>
+      <feComposite in="SourceAlpha" in2="shift" operator="out" result="edge"/>
+      <feGaussianBlur in="edge" stdDeviation="1.4" result="edgeB"/>
+      <feFlood flood-color="#f4c8b6"/><feComposite in2="edgeB" operator="in" result="rimC"/>
+      <feComposite in="rimC" in2="SourceAlpha" operator="in" result="rim"/>
+      <feComponentTransfer in="rim" result="rimA"><feFuncA type="linear" slope="0.42"/></feComponentTransfer>
+      <feMerge><feMergeNode in="outline"/><feMergeNode in="SourceGraphic"/><feMergeNode in="rimA"/></feMerge>
+    </filter>
     <filter id="dofNear"><feGaussianBlur stdDeviation="1.6"/></filter>
   </defs>
   <g transform="${layerCam(fr, DEPTH.dustFar)}">${motes(fr, false)}</g>
-  <g transform="${layerCam(fr, DEPTH.subject)}">
+  <g transform="${layerCam(fr, DEPTH.subject)}"${FEAT.inklight ? ' filter="url(#inkLight)"' : ''}>
     <g transform="translate(640 26) scale(0.84 1) translate(-640 0)">${neckAndBody(fr)}</g>
     <g transform="translate(${f2(headX)} ${f2(headY)}) rotate(${f2(roll)}) scale(1.25)">
       ${face(fr, P)}
@@ -298,6 +355,7 @@ async function main() {
   const only = process.argv.includes('--only') ? +process.argv[process.argv.indexOf('--only') + 1] : null;
   const svgOnly = process.argv.includes('--svg');
   const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+  setFeatures(meta.features);
   const frames = fs.readFileSync(framesPath, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   const W = meta.width, H = meta.height;
   fs.mkdirSync(outDir, { recursive: true });
@@ -322,4 +380,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { frameSVG, layerCam, DEPTH, SAFE };
+module.exports = { frameSVG, layerCam, DEPTH, SAFE, setFeatures };

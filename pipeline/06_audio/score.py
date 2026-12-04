@@ -92,30 +92,32 @@ def main(story_path, out_path):
     L += drone
     R += drone
 
-    s1, s2, s3, s4, s5 = (starts[k] for k in ("S01_sky", "S02_quiet", "S03_offkey", "S04_retune", "S05_end"))
+    EP01 = ("S01_sky", "S02_quiet", "S03_offkey", "S04_retune", "S05_end")
+    if all(k in starts for k in EP01):  # เพลงของ EP01 (สตอรีเดโมได้แค่ลม+โดรน)
+        s1, s2, s3, s4, s5 = (starts[k] for k in EP01)
 
-    # S01–S02: วลีเงียบๆ
-    phrase = [(0.6, E4), (1.4, D4), (2.0, C4), (2.9, A3)]
-    for dt, f in phrase:
-        place(ks_pluck(f, 2.5, rng, 0.4), s1 + dt, 0.28, -0.2)
-    for dt, f in [(0.5, A3), (1.5, C4), (2.4, E4)]:
-        place(ks_pluck(f, 2.5, rng, 0.35), s2 + dt, 0.22, 0.15)
+        # S01–S02: วลีเงียบๆ
+        phrase = [(0.6, E4), (1.4, D4), (2.0, C4), (2.9, A3)]
+        for dt, f in phrase:
+            place(ks_pluck(f, 2.5, rng, 0.4), s1 + dt, 0.28, -0.2)
+        for dt, f in [(0.5, A3), (1.5, C4), (2.4, E4)]:
+            place(ks_pluck(f, 2.5, rng, 0.35), s2 + dt, 0.22, 0.15)
 
-    # S03: โน้ตผิดคีย์ (เพี้ยนขึ้น 60 cents) สองครั้ง
-    for dt in (0.15, 0.75):
-        place(ks_pluck(cents(G4, 60), 2.2, rng, 0.8), s3 + dt, 0.30, 0.4)
-    place(ks_pluck(cents(D4, -45), 2.5, rng, 0.6), s3 + 2.0, 0.22, -0.3)
+        # S03: โน้ตผิดคีย์ (เพี้ยนขึ้น 60 cents) สองครั้ง
+        for dt in (0.15, 0.75):
+            place(ks_pluck(cents(G4, 60), 2.2, rng, 0.8), s3 + dt, 0.30, 0.4)
+        place(ks_pluck(cents(D4, -45), 2.5, rng, 0.6), s3 + 2.0, 0.22, -0.3)
 
-    # S04: ตั้งสายใหม่ = ไถลจากเพี้ยนเข้า G4 ให้เข้าคีย์ "ตรงเฟรมที่กล้องเครนจอด"
-    land = next((mv["t1"] for mv in track["moves"] if mv.get("key_moment")), s4 + 0.8)
-    place(ks_pluck(cents(G4, 60), 2.0, rng, 0.7, glide_to=G4), land - 0.6, 0.32, 0.0)
-    place(ks_pluck(G4 / 2, 3.0, rng, 0.9), land, 0.30, -0.1)  # เน้นจังหวะจอด
-    for dt, f in [(0.2, A4), (0.55, C5), (0.9, A4), (1.4, E4)]:
-        place(ks_pluck(f, 2.4, rng, 0.6), land + dt, 0.26, 0.1)
+        # S04: ตั้งสายใหม่ = ไถลจากเพี้ยนเข้า G4 ให้เข้าคีย์ "ตรงเฟรมที่กล้องเครนจอด"
+        land = next((mv["t1"] for mv in track["moves"] if mv.get("key_moment")), s4 + 0.8)
+        place(ks_pluck(cents(G4, 60), 2.0, rng, 0.7, glide_to=G4), land - 0.6, 0.32, 0.0)
+        place(ks_pluck(G4 / 2, 3.0, rng, 0.9), land, 0.30, -0.1)  # เน้นจังหวะจอด
+        for dt, f in [(0.2, A4), (0.55, C5), (0.9, A4), (1.4, E4)]:
+            place(ks_pluck(f, 2.4, rng, 0.6), land + dt, 0.26, 0.1)
 
-    # S05: ปิดด้วยคอร์ดเปิด
-    for k, f in enumerate((A3, E4, A4)):
-        place(ks_pluck(f, 3.0, rng, 0.5), s5 + 1.2 + k * 0.05, 0.22, -0.2 + 0.2 * k)
+        # S05: ปิดด้วยคอร์ดเปิด
+        for k, f in enumerate((A3, E4, A4)):
+            place(ks_pluck(f, 3.0, rng, 0.5), s5 + 1.2 + k * 0.05, 0.22, -0.2 + 0.2 * k)
 
     mix = np.stack([L, R], axis=1)
     # เฟดเข้า/ออก

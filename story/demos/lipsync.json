@@ -1,0 +1,7 @@
+{
+  "title": "พิณเขียว", "episode": "DEMO — lipsync", "fps": 24, "width": 1280, "height": 720, "seed": 1207,
+  "shots": [
+    {"id": "L1", "duration": 3.0, "camera": {"from": {"zoom": 1.9, "tilt": 0.1}, "to": {"zoom": 1.9, "tilt": 0.1}}, "pose": {"turn": 0.05, "expr": "glare", "lookDown": 0.0}, "line": {"text": "มีใครบางคน... เล่นผิดคีย์", "at": 0.5}},
+    {"id": "L2", "duration": 3.0, "camera": {"from": {"zoom": 1.9, "tilt": 0.1}, "to": {"zoom": 1.9, "tilt": 0.1}}, "pose": {"turn": 0.05, "expr": "smirk", "lookDown": 0.0}, "line": {"text": "ถึงเวลาตั้งสายใหม่แล้ว", "at": 0.3}}
+  ]
+}
